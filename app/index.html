@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <title>Stream Processing</title>
+        <link
+            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+            rel="stylesheet"
+        />
+        <link rel="stylesheet" href="styles.css" />
+    </head>
+    <body>
+        <div class="container">
+            <!-- Header Section -->
+            <header class="heading">
+                <div class="header-content">
+                    <h1>Stream Memory Test</h1>
+                    <p class="subtitle">
+                        Monitoramento em tempo real de processamento de streams
+                    </p>
+                </div>
+                <div class="mode-selector">
+                    <label for="mode">Modo:</label>
+                    <select name="mode" id="mode">
+                        <option value="ram" selected>RAM</option>
+                        <option value="rom">ROM</option>
+                    </select>
+                </div>
+            </header>
+
+            <div class="main-content">
+                <!-- Dashboard Section -->
+                <section class="dashboard">
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-label">Modo</div>
+                            <div class="stat-value" id="stats-mode">RAM</div>
+                        </div>
+                        <div class="stat-card status-card">
+                            <div class="stat-label">Status</div>
+                            <div class="stat-value" id="status">Pronto</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Chunks recebidos</div>
+                            <div class="stat-value" id="chunks">0</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Bytes totais</div>
+                            <div class="stat-value" id="bytes">0</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Velocidade</div>
+                            <div class="stat-value">
+                                <span id="speed">0</span> chunks/s
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Memória estimada</div>
+                            <div class="stat-value">
+                                <span id="memory">0</span> MB
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Progress Section -->
+                    <div class="progress-section">
+                        <div class="progress">
+                            <div class="progress-bar" id="progress"></div>
+                        </div>
+                        <div class="progress-info" id="progress-info">
+                            Progresso: 0 MB / ~449 MB (0%)
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Controls Section -->
+                <section class="control-panel">
+                    <div class="action-buttons">
+                        <button class="btn btn-start" onclick="startStream()">
+                            <span class="btn-icon">▶</span>
+                            Iniciar Stream
+                        </button>
+                        <button class="btn btn-stop" onclick="stopStream()">
+                            <span class="btn-icon">⏹</span>
+                            Parar Stream
+                        </button>
+                        <button class="btn btn-clear" onclick="clearLog()">
+                            <span class="btn-icon">🗑</span>
+                            Limpar Log
+                        </button>
+                    </div>
+
+                    <div class="settings-grid">
+                        <div class="setting-group">
+                            <div class="setting-header">
+                                <input type="checkbox" id="showText" checked />
+                                <label for="showText"
+                                    >Mostrar texto durante stream</label
+                                >
+                            </div>
+                            <small class="setting-description"
+                                >Pode impactar a performance</small
+                            >
+                        </div>
+
+                        <div class="setting-group">
+                            <label for="displayInterval" class="setting-label"
+                                >Intervalo de exibição</label
+                            >
+                            <div class="input-group">
+                                <input
+                                    type="number"
+                                    id="displayInterval"
+                                    value="1000"
+                                    min="100"
+                                    max="10000"
+                                />
+                                <span class="input-suffix">chunks</span>
+                            </div>
+                            <small class="setting-description"
+                                >Frequência de atualização do conteúdo</small
+                            >
+                        </div>
+
+                        <div class="setting-group">
+                            <label for="maxDomSize" class="setting-label"
+                                >Limite do DOM</label
+                            >
+                            <div class="input-group">
+                                <input
+                                    type="number"
+                                    id="maxDomSize"
+                                    value="50"
+                                    min="10"
+                                    max="500"
+                                />
+                                <span class="input-suffix">KB</span>
+                            </div>
+                            <small class="setting-description"
+                                >Máximo de dados mantidos em memória</small
+                            >
+                        </div>
+
+                        <div class="setting-group">
+                            <div class="setting-header">
+                                <input type="checkbox" id="yieldControl" />
+                                <label for="yieldControl">Yield Control</label>
+                            </div>
+                            <div class="input-group">
+                                <input
+                                    type="number"
+                                    id="yieldInterval"
+                                    value="50"
+                                    min="1"
+                                    max="1000"
+                                />
+                                <span class="input-suffix">chunks</span>
+                            </div>
+                            <small class="setting-description"
+                                >Pausa a cada N chunks para não travar a
+                                UI</small
+                            >
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Monitoring Section -->
+                <section class="monitoring">
+                    <div class="log-section">
+                        <div class="section-header">
+                            <h3>Log de Eventos</h3>
+                            <button class="btn-mini" onclick="clearLog()">
+                                Limpar
+                            </button>
+                        </div>
+                        <div id="log" class="log-container"></div>
+                    </div>
+
+                    <div class="result-section">
+                        <div class="section-header">
+                            <h3>Conteúdo do Stream</h3>
+                            <span class="section-subtitle"
+                                >Últimos dados recebidos</span
+                            >
+                        </div>
+                        <div id="result" class="result-container"></div>
+                    </div>
+                </section>
+            </div>
+        </div>
+
+        <script>
+            let mode = "ram";
+            document.getElementById("mode").addEventListener("change", (e) => {
+                mode = e.target.value;
+                document.getElementById("stats-mode").innerText =
+                    mode.toUpperCase();
+            });
+
+            let yieldControl = false;
+            let yieldInterval = 50;
+
+            document
+                .getElementById("yieldControl")
+                .addEventListener("change", (e) => {
+                    yieldControl = Boolean(e.target.checked);
+                    log(
+                        `Yield Control ${
+                            yieldControl ? "ativado" : "desativado"
+                        } - Intervalo: ${yieldInterval} chunks`
+                    );
+                });
+
+            document
+                .getElementById("yieldInterval")
+                .addEventListener("change", (e) => {
+                    yieldInterval = parseInt(e.target.value) || 50;
+                    log(
+                        `Intervalo de yield alterado para ${yieldInterval} chunks`
+                    );
+                });
+
+            let controller = null;
+            let stats = {
+                chunks: 0,
+                bytes: 0,
+                startTime: 0,
+                lastUpdate: 0,
+                lastYield: 0,
+            };
+
+            // 🎯 Baseado no backend: ambos geram ~447MB total
+            const BACKEND_TOTAL_BYTES = 447000000;
+
+            function updateProgressInfo() {
+                const progressInfo = document.getElementById("progress-info");
+                const currentBytes = stats.bytes || 0;
+                const currentMB = Math.round(currentBytes / 1024 / 1024);
+                const totalMB = Math.round(BACKEND_TOTAL_BYTES / 1024 / 1024);
+                const percentage = Math.min(
+                    (currentBytes / BACKEND_TOTAL_BYTES) * 100,
+                    100
+                ).toFixed(1);
+
+                progressInfo.textContent = `Progresso: ${currentMB} MB / ${totalMB} MB (${percentage}%) - ${stats.chunks.toLocaleString()} chunks`;
+            }
+
+            function calculateProgress() {
+                // ✅ Progresso baseado em BYTES, não chunks
+                return Math.min((stats.bytes / BACKEND_TOTAL_BYTES) * 100, 100);
+            }
+
+            function updateStats() {
+                document.getElementById("chunks").textContent =
+                    stats.chunks.toLocaleString();
+                document.getElementById("bytes").textContent =
+                    stats.bytes.toLocaleString();
+
+                const elapsed = (Date.now() - stats.startTime) / 1000;
+                const speed = Math.round(stats.chunks / elapsed);
+                document.getElementById("speed").textContent =
+                    speed.toLocaleString();
+
+                const estimatedMB = Math.round(stats.bytes / 1024 / 1024);
+                document.getElementById("memory").textContent = estimatedMB;
+
+                // ✅ Progresso baseado em bytes
+                const progress = calculateProgress();
+                document.getElementById("progress").style.width =
+                    progress + "%";
+
+                // ✅ Atualiza info do progresso
+                updateProgressInfo();
+            }
+
+            function log(message) {
+                const logDiv = document.getElementById("log");
+                const time = new Date().toLocaleTimeString();
+                logDiv.innerHTML += `[${time}] ${message}<br>`;
+                logDiv.scrollTop = logDiv.scrollHeight;
+            }
+
+            function addToResult(text) {
+                const resultDiv = document.getElementById("result");
+                const showText = document.getElementById("showText").checked;
+
+                if (!showText) return;
+
+                // 🎯 Obtém o tamanho máximo configurado pelo usuário
+                const maxDomSizeKB =
+                    parseInt(document.getElementById("maxDomSize").value) || 50;
+                const maxLength = maxDomSizeKB * 1024; // Converte KB para bytes
+
+                resultDiv.textContent += text;
+
+                // Remove texto antigo se ficar muito grande
+                if (resultDiv.textContent.length > maxLength) {
+                    const keepRatio = 0.8; // Mantém 80% do tamanho máximo
+                    const newText = resultDiv.textContent.slice(
+                        -(maxLength * keepRatio)
+                    );
+                    resultDiv.textContent =
+                        `...[texto anterior removido - mantendo últimos ${Math.round(
+                            maxDomSizeKB * keepRatio
+                        )}KB]...\n` + newText;
+                }
+
+                // Auto-scroll para o final
+                resultDiv.scrollTop = resultDiv.scrollHeight;
+            }
+
+            function shouldYield() {
+                if (!yieldControl) return false;
+                return stats.chunks - stats.lastYield >= yieldInterval;
+            }
+
+            async function yieldToUI() {
+                stats.lastYield = stats.chunks;
+
+                return new Promise((resolve) => {
+                    requestAnimationFrame(() => {
+                        setTimeout(() => {
+                            const channel = new MessageChannel();
+                            channel.port2.onmessage = () => resolve();
+                            channel.port1.postMessage(null);
+                        }, 0);
+                    });
+                });
+            }
+
+            async function startStream() {
+                if (controller) {
+                    log("Stream já está rodando!");
+                    return;
+                }
+
+                try {
+                    document.getElementById("status").textContent =
+                        "Conectando...";
+
+                    const maxDomSizeKB =
+                        parseInt(document.getElementById("maxDomSize").value) ||
+                        50;
+                    log(
+                        `Iniciando stream ${mode.toUpperCase()}... (Máximo ${maxDomSizeKB}KB no DOM)`
+                    );
+
+                    // Limpa resultado anterior
+                    document.getElementById("result").textContent = "";
+
+                    stats = {
+                        chunks: 0,
+                        bytes: 0,
+                        startTime: Date.now(),
+                        lastUpdate: Date.now(),
+                        lastYield: 0,
+                    };
+
+                    const response = await fetch(
+                        `${
+                            mode === "ram"
+                                ? "http://localhost:3334"
+                                : "http://localhost:3333"
+                        }`
+                    );
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}`);
+                    }
+
+                    document.getElementById("status").textContent = "Streaming";
+                    log("Conectado! Recebendo dados...");
+
+                    const reader = response.body.getReader();
+                    const decoder = new TextDecoder();
+                    controller = new AbortController();
+
+                    const displayInterval = parseInt(
+                        document.getElementById("displayInterval").value
+                    );
+
+                    while (!controller.signal.aborted) {
+                        const { done, value } = await reader.read();
+
+                        if (done) {
+                            log(
+                                `Stream completada! Total: ${stats.chunks.toLocaleString()} chunks, ${Math.round(
+                                    stats.bytes / 1024 / 1024
+                                )} MB`
+                            );
+                            break;
+                        }
+
+                        // ✅ Processa dados sem armazenar
+                        stats.chunks++;
+                        stats.bytes += value.length;
+
+                        // 🎯 Mostra texto apenas de alguns chunks (não todos!)
+                        if (stats.chunks % displayInterval === 0) {
+                            const text = decoder.decode(value, {
+                                stream: true,
+                            });
+                            addToResult(
+                                `--- Chunk ${stats.chunks} (${value.length} bytes) ---\n${text}\n`
+                            );
+                        }
+
+                        // Atualiza UI
+                        if (stats.chunks % 1000 === 0) {
+                            updateStats();
+
+                            if (stats.chunks % 5000 === 0) {
+                                const currentMB = Math.round(
+                                    stats.bytes / 1024 / 1024
+                                );
+                                log(
+                                    `Processados ${stats.chunks.toLocaleString()} chunks (${currentMB} MB)`
+                                );
+                            }
+                        }
+
+                        // 🚀 Yield sempre executado quando necessário
+                        if (shouldYield()) {
+                            await yieldToUI();
+                        }
+
+                        // 🗑️ value é automaticamente coletado pelo garbage collector
+                        // porque não estamos armazenando em lugar nenhum
+                    }
+
+                    reader.releaseLock();
+                } catch (error) {
+                    log(`Erro: ${error.message}`);
+                    console.error("Stream error:", error);
+                } finally {
+                    controller = null;
+                    document.getElementById("status").textContent = "Parado";
+                    updateStats();
+                }
+            }
+
+            function stopStream() {
+                if (controller) {
+                    controller.abort();
+                    log("Stream interrompida pelo usuário");
+                }
+            }
+
+            function clearLog() {
+                document.getElementById("log").innerHTML = "";
+                document.getElementById("result").textContent = "";
+            }
+
+            // Listener para mudanças no tamanho máximo do DOM
+            document
+                .getElementById("maxDomSize")
+                .addEventListener("change", (e) => {
+                    const newSize = parseInt(e.target.value) || 50;
+                    log(`Tamanho máximo do DOM alterado para ${newSize}KB`);
+                });
+
+            // Inicializa a informação do progresso
+            updateProgressInfo();
+
+            setInterval(() => {
+                if (controller && !controller.signal.aborted) {
+                    updateStats();
+                }
+            }, 1000);
+        </script>
+    </body>
+</html>

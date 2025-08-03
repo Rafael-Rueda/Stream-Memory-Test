@@ -1,0 +1,12 @@
+{
+    "name": "streamsnode",
+    "type": "module",
+    "version": "1.0.0",
+    "main": "server.js",
+    "scripts": {
+        "dev": "node --watch ./src/streams.js"
+    },
+    "author": "",
+    "license": "ISC",
+    "description": ""
+}
